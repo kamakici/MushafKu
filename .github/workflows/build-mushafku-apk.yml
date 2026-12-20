@@ -1,0 +1,70 @@
+name: Build MushafKu APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip MushafKu Android package
+        run: |
+          if [ -f "MushafKu-Android-GitHub.zip" ]; then
+            echo "Extracting MushafKu-Android-GitHub.zip..."
+            unzip -o MushafKu-Android-GitHub.zip
+          else
+            echo "ZIP not found at repo root; assuming files are already extracted."
+          fi
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Android platform & sync web assets
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Ensure INTERNET permission in AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET" />\n    <application|' "$MANIFEST"
+          fi
+          grep -n "INTERNET" "$MANIFEST" || true
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload MushafKu APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MushafKu-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
