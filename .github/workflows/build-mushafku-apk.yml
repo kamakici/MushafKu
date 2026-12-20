@@ -69,6 +69,14 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Apply MushafKu custom launcher icons (Opsi 1)
+        run: |
+          if [ -d "android-icons" ]; then
+            echo "Applying custom MushafKu launcher icons..."
+            cp -rf android-icons/* android/app/src/main/res/
+            ls -la android/app/src/main/res/mipmap-xxxhdpi/
+          fi
+
       - name: Ensure INTERNET permission in AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
